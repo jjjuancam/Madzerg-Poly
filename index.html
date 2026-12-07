@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111315">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mis Bets">
+<title>Mis Bets</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un tracker de apuestas, rápido y claro, como Pikkit
+   IDEA: la libreta del apostador: un calendario de días verdes y rojos
+   PICTURE: la cuadrícula del mes coloreada por ganancia o pérdida
+   COLOUR+TYPE: fondo grafito, verde ganancia, rojo pérdida, ámbar para lo activo; Figtree
+   LAYOUT: una columna móvil, máximo 560px */
+:root{color-scheme:dark;--bg:#111315;--card:#1b1e22;--line:#2b2f35;--ink:#f2f3f5;--mut:#9aa0a8;--win:#4ade80;--winbg:#173222;--loss:#f87171;--lossbg:#3b1b1e;--acc:#f59e0b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:560px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 14px max(30px,env(safe-area-inset-bottom))}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.win{color:var(--win)}.loss{color:var(--loss)}.mut{color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.find{display:flex;gap:8px}
+.find input{flex:1;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:16px}
+.btn{height:46px;padding:0 16px;border-radius:12px;border:0;background:var(--acc);color:#1a1206;font-weight:800}
+.status{margin:10px 2px 0;font-size:14px;color:var(--mut);min-height:20px}
+.status.err{color:var(--loss)}
+.prof{display:none;align-items:center;gap:12px;margin:14px 0 6px}
+.prof img,.av{width:52px;height:52px;border-radius:50%;object-fit:cover;background:#2a2e34;flex:none}
+.prof .nm{font-weight:800;font-size:22px;line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prof .ad{font-size:13px;color:var(--mut)}
+.prof .grow{flex:1}
+.chip{height:40px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:14px;white-space:nowrap}
+</style>
+<form class="find" id="find">
+  <input id="inp" placeholder="Tu wallet 0x… o link de tu perfil" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <button class="btn" type="submit">Ver</button>
+</form>
+<div class="status" id="status">Pega la dirección que sale en tu perfil de Polymarket, o el link del perfil.</div>
+<div class="prof" id="prof">
+  <span id="avatar" class="av"></span>
+  <div class="grow"><div class="nm" id="pname"></div><div class="ad" id="paddr"></div></div>
+  <button class="chip" id="refresh" type="button" aria-label="Actualizar">↻ <span id="ago"></span></button>
+</div>
+
+<style>
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+.tab{height:46px;border-radius:999px;border:1.5px solid var(--line);background:none;font-weight:600}
+.tab[aria-selected=true]{border-color:var(--acc);font-weight:800}
+.bar{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.nav{display:flex;align-items:center;border:1.5px solid var(--line);border-radius:12px;overflow:hidden}
+.nav button{width:44px;height:44px;border:0;background:none;font-size:20px}
+.nav button:disabled{opacity:.3}
+.nav span{padding:0 10px;font-weight:800;min-width:118px;text-align:center}
+.seg{display:flex;border:1.5px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{height:44px;min-width:46px;border:0;background:none;font-weight:600;padding:0 10px}
+.seg button[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--acc);border-radius:10px;font-weight:800}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;margin:22px 0 18px}
+.stats .k{font-size:14px;color:var(--mut);letter-spacing:.02em}
+.stats .v{font-size:clamp(24px,7.5vw,36px);font-weight:800;line-height:1.15;white-space:nowrap}
+.stats .s{font-size:13px;color:var(--mut);white-space:nowrap}
+.dow,.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.dow{text-align:center;font-size:13px;color:var(--mut);margin-bottom:6px}
+.cell{border-radius:9px;background:#181a1e;text-align:center;padding:7px 1px;min-height:64px;border:1.5px solid transparent;font-size:12px}
+.cell .d{color:var(--mut)}
+.cell .p{font-weight:800;font-size:clamp(11px,3.3vw,15px);white-space:nowrap}
+.cell.w{background:var(--winbg)}.cell.l{background:var(--lossbg)}
+.cell.w .p{color:var(--win)}.cell.l .p{color:var(--loss)}
+.cell.sel{border-color:var(--acc)}
+.cell.today .d{color:var(--ink);font-weight:800}
+button.cell{width:100%;color:inherit}
+.big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.big .cell{min-height:84px;padding:10px 4px;font-size:14px}
+.big .cell .p{font-size:18px}
+.empty{color:var(--mut);text-align:center;padding:30px 10px}
+</style>
+<div id="app" hidden>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" data-t="op" id="t-op">Abiertas</button>
+    <button class="tab" role="tab" data-t="an" id="t-an">Analytics</button>
+    <button class="tab" role="tab" data-t="st" id="t-st">Cerradas</button>
+  </div>
+
+  <section id="v-an">
+    <div class="bar">
+      <div class="nav"><button id="prev" type="button" aria-label="Anterior">‹</button><span id="plabel"></span><button id="next" type="button" aria-label="Siguiente">›</button></div>
+      <div class="seg"><button data-m="M" type="button">M</button><button data-m="Y" type="button">A</button><button data-m="A" type="button">Todo</button></div>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div id="grid"></div>
+    <div id="daylist"></div>
+  </section>
+
+<style>
+.tot{display:flex;justify-content:space-between;gap:10px;background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:12px;text-align:center}
+.tot div{flex:1}.tot .k{font-size:12px;color:var(--mut)}.tot .v{font-weight:800;font-size:18px;white-space:nowrap}
+.search{width:100%;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:16px;margin-bottom:12px}
+.bet{display:flex;gap:11px;align-items:center;padding:11px 2px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}
+.bet img,.bet .ph{width:40px;height:40px;border-radius:9px;object-fit:cover;background:#2a2e34;flex:none}
+.bt{flex:1}
+.tt{font-weight:600;font-size:15px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sub{font-size:13px;color:var(--mut);margin-top:2px}
+.sub b{color:var(--ink);font-weight:600}
+.pn{font-weight:800;text-align:right;white-space:nowrap;font-size:15px}
+.pn small{display:block;font-weight:400;font-size:12px;color:var(--mut)}
+.dh{font-size:13px;color:var(--mut);margin:16px 2px 2px;display:flex;justify-content:space-between}
+.more{width:100%;height:44px;margin-top:12px;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+.set{margin-top:26px;padding:14px;border-radius:14px;background:var(--card);font-size:14px;display:grid;gap:10px}
+.set label{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.set input{width:96px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 10px;font-size:16px;text-align:right}
+</style>
+  <section id="v-op" hidden><div id="op"></div></section>
+  <section id="v-st" hidden>
+    <input class="search" id="q" placeholder="Buscar mercado…" autocomplete="off">
+    <div id="st"></div>
+  </section>
+
+  <div class="set">
+    <label>Tamaño de 1 unidad (USDC) <input id="unit" inputmode="decimal" placeholder="0 = $"></label>
+    <div class="mut">Con 0 se muestra en dólares. Pon por ejemplo 10 para verlo en unidades como Pikkit.</div>
+    <button class="chip" id="copy" type="button">Copiar mi link personal</button>
+    <div class="mut" id="copymsg"></div>
+  </div>
+</div>
+
+</div>
+<script>
+{
+const API='https://data-api.polymarket.com',GAMMA='https://gamma-api.polymarket.com';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const MES=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const MESL=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const now=new Date();
+const S={addr:null,raw:'',open:[],settled:[],tab:'an',mode:'M',cur:new Date(now.getFullYear(),now.getMonth(),1),unit:parseFloat(store.get('pm_unit'))||0,sel:null,q:'',shown:150,updated:null,busy:false};
+
+const money=(v,sign=true)=>{
+  if(!isFinite(v))v=0;
+  if(S.unit>0){const u=v/S.unit;return (sign&&u>0.05?'+':'')+(Math.abs(u)>=100?u.toFixed(0):u.toFixed(1))+'u'}
+  const a=Math.abs(v),s=a>=1000?a.toLocaleString('en-US',{maximumFractionDigits:0}):a.toFixed(2);
+  return (v<-0.005?'-':(sign&&v>0.005?'+':''))+'$'+s;
+};
+const cls=v=>v>0.005?'win':v<-0.005?'loss':'mut';
+const key=t=>{const d=new Date(t);return d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate()};
+const fdate=t=>{const d=new Date(t);return d.getDate()+' '+MES[d.getMonth()]+' '+d.getFullYear()};
+const toMs=t=>{if(t==null||t==='')return NaN;if(typeof t==='number'||/^\d+$/.test(t)){t=+t;return t<1e12?t*1000:t}if(/^\d{4}-\d{2}-\d{2}$/.test(t))t+='T12:00:00';return Date.parse(t)};
+const short=a=>a.slice(0,6)+'…'+a.slice(-4);
+
+function status(msg,err){const s=$('#status');s.textContent=msg;s.classList.toggle('err',!!err);s.hidden=!msg}
+
+const PROX=[u=>u,u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u),u=>'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(u),u=>'https://corsproxy.io/?url='+encodeURIComponent(u)];
+let pi=+store.get('pm_px')||0;
+async function getJSON(u){
+  let last;
+  for(let k=0;k<PROX.length;k++){
+    const i=(pi+k)%PROX.length;
+    try{const r=await fetch(PROX[i](u));if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();if(i!==pi){pi=i;store.set('pm_px',i)}return j}
+    catch(e){last=e}
+  }
+  throw last;
+}
+async function pages(base,limit,max,onp){
+  const out=[];
+  for(let off=0;off<max;off+=limit){
+    let d;
+    try{d=await getJSON(base+'&limit='+limit+'&offset='+off)}catch(e){if(out.length)break;throw e}
+    if(!Array.isArray(d)||!d.length)break;
+    out.push(...d);if(onp)onp(out.length);
+    if(d.length<limit)break;
+  }
+  return out;
+}
+
+async function resolve(raw){
+  const m=raw.match(/0x[a-fA-F0-9]{40}/);if(m)return m[0].toLowerCase();
+  const h=raw.match(/@([\w.-]+)/)||raw.match(/^([\w.-]{2,})$/);
+  if(h){
+    const name=h[1].toLowerCase();
+    const d=await getJSON(GAMMA+'/public-search?q='+encodeURIComponent(name)+'&search_profiles=true&limit_per_type=10');
+    const ps=(d&&d.profiles)||[];
+    const p=ps.find(x=>String(x.name||'').toLowerCase()===name||String(x.pseudonym||'').toLowerCase()===name)||ps[0];
+    if(p&&p.proxyWallet)return String(p.proxyWallet).toLowerCase();
+  }
+  throw new Error('NOTFOUND');
+}
+
+async function profile(addr){
+  $('#paddr').textContent=short(addr);$('#pname').textContent=short(addr);
+  try{
+    const p=await getJSON(GAMMA+'/public-profile?address='+addr);
+    const nm=p&&(p.name||p.pseudonym);if(nm)$('#pname').textContent=nm;
+    if(p&&p.profileImage){const img=document.createElement('img');img.alt='';img.src=p.profileImage;img.onerror=()=>img.remove();$('#avatar').replaceWith(img);img.id='avatar'}
+  }catch(e){}
+}
+
+function build(pos,closed){
+  const base=p=>({title:p.title||'Mercado',outcome:p.outcome||'',icon:p.icon||'',slug:p.eventSlug||p.slug||'',avg:+p.avgPrice||0});
+  S.open=pos.filter(p=>!p.redeemable&&+p.size>0.0001).map(p=>({...base(p),size:+p.size,cur:+p.curPrice,risk:+p.initialValue,val:+p.currentValue,pnl:+p.cashPnl,end:toMs(p.endDate)})).sort((a,b)=>b.val-a.val);
+  const res=pos.filter(p=>p.redeemable).map(p=>({...base(p),risk:+p.initialValue,pnl:+p.cashPnl,ts:toMs(p.endDate),pending:+p.cashPnl>0}));
+  res.forEach(b=>{if(!isFinite(b.ts))b.ts=Date.now()});
+  const cl=closed.map(p=>({...base(p),risk:(+p.avgPrice||0)*(+p.totalBought||0),pnl:+p.realizedPnl,ts:toMs(p.timestamp??p.endDate)}));
+  S.settled=[...cl,...res].filter(b=>isFinite(b.pnl)&&isFinite(b.ts)).sort((a,b)=>b.ts-a.ts);
+}
+
+async function load(raw,quiet){
+  if(S.busy)return;S.busy=true;raw=raw.trim();
+  if(!raw){status('Pega tu wallet o el link de tu perfil.',true);S.busy=false;return}
+  try{
+    if(!quiet)status('Buscando cuenta…');
+    const addr=await resolve(raw);
+    if(addr!==S.addr){S.addr=addr;profile(addr)}
+    S.raw=raw;store.set('pm_addr',raw);
+    if(!quiet)status('Cargando posiciones abiertas…');
+    const pos=await pages(API+'/positions?user='+addr+'&sizeThreshold=0',500,5000);
+    if(!quiet)status('Cargando apuestas cerradas…');
+    const closed=await pages(API+'/closed-positions?user='+addr+'&sortBy=TIMESTAMP&sortDirection=DESC',50,10000,n=>{if(!quiet)status('Cargando apuestas cerradas… '+n)});
+    build(pos,closed);S.updated=Date.now();
+    status('');$('#prof').style.display='flex';$('#app').hidden=false;render();
+  }catch(e){
+    if(e.message==='NOTFOUND')status('No encontré esa cuenta. Pega la dirección 0x… que aparece en tu perfil de Polymarket.',true);
+    else status('No pude traer tus datos de Polymarket ('+(e&&e.message||'sin conexión')+'). Revisa tu internet y toca Ver otra vez en un minuto.',true);
+  }
+  S.busy=false;
+}
+
+function range(){
+  const y=S.cur.getFullYear(),m=S.cur.getMonth();
+  if(S.mode==='M')return[new Date(y,m,1).getTime(),new Date(y,m+1,1).getTime()];
+  if(S.mode==='Y')return[new Date(y,0,1).getTime(),new Date(y+1,0,1).getTime()];
+  return[-Infinity,Infinity];
+}
+function sum(list){
+  let pnl=0,risk=0,w=0,l=0;
+  for(const b of list){pnl+=b.pnl;risk+=b.risk;if(b.pnl>0.005)w++;else if(b.pnl<-0.005)l++}
+  return{pnl,risk,w,l,n:list.length,roi:risk>0?pnl/risk*100:0};
+}
+function tile(label,list,attrs,extra){
+  const s=sum(list),c=!list.length?'':s.pnl>0.005?' w':s.pnl<-0.005?' l':'';
+  return `<button type="button" class="cell${c}${extra||''}" ${attrs}><div class="d">${esc(label)}</div>${list.length?`<div class="p">${esc(money(s.pnl,false))}</div><div>${s.w}-${s.l}</div>`:''}</button>`;
+}
+
+function renderAn(){
+  const[a,b]=range(),list=S.settled.filter(x=>x.ts>=a&&x.ts<b),s=sum(list);
+  const y=S.cur.getFullYear(),m=S.cur.getMonth();
+  $('#plabel').textContent=S.mode==='M'?MESL[m]+' '+y:S.mode==='Y'?String(y):'Todo';
+  document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.m===S.mode));
+  $('#prev').disabled=S.mode==='A';
+  $('#next').disabled=S.mode==='A'||b>Date.now();
+  $('#stats').innerHTML=`<div><div class="k">PROFIT</div><div class="v ${cls(s.pnl)}">${esc(money(s.pnl,false))}</div><div class="s">${s.n} bets</div></div>
+    <div><div class="k">ROI</div><div class="v">${s.roi>0?'+':''}${s.roi.toFixed(1)}%</div><div class="s">Arriesgado: ${esc(money(s.risk,false))}</div></div>
+    <div><div class="k">RÉCORD</div><div class="v">${s.w} - ${s.l}</div><div class="s">Win: ${s.w+s.l?(s.w/(s.w+s.l)*100).toFixed(1):'0'}%</div></div>`;
+  const g=$('#grid');
+  if(S.mode==='M'){
+    const by={};for(const x of list)(by[key(x.ts)]||(by[key(x.ts)]=[])).push(x);
+    const first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate(),tk=key(Date.now());
+    let h='<div class="dow"><span>D</span><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span></div><div class="cal">';
+    for(let i=0;i<first;i++)h+='<span></span>';
+    for(let d=1;d<=days;d++){const k=y+'-'+m+'-'+d;h+=tile(d,by[k]||[],`data-day="${k}"`,(k===S.sel?' sel':'')+(k===tk?' today':''))}
+    g.innerHTML=h+'</div>';
+  }else if(S.mode==='Y'){
+    let h='<div class="big">';
+    for(let i=0;i<12;i++){const a2=new Date(y,i,1).getTime(),b2=new Date(y,i+1,1).getTime();h+=tile(MES[i],list.filter(x=>x.ts>=a2&&x.ts<b2),`data-month="${i}"`)}
+    g.innerHTML=h+'</div>';
+  }else{
+    const ys=[...new Set(S.settled.map(x=>new Date(x.ts).getFullYear()))].sort();
+    g.innerHTML=ys.length?'<div class="big">'+ys.map(yy=>tile(yy,list.filter(x=>new Date(x.ts).getFullYear()===yy),`data-year="${yy}"`)).join('')+'</div>':'';
+  }
+  if(!list.length&&S.mode!=='M')g.innerHTML+='<div class="empty">Sin apuestas cerradas en este periodo.</div>';
+  const dl=$('#daylist');
+  if(S.mode==='M'&&S.sel){
+    const items=list.filter(x=>key(x.ts)===S.sel),ds=sum(items);
+    dl.innerHTML=items.length?`<div class="dh"><span>${esc(fdate(items[0].ts))}</span><span class="${cls(ds.pnl)}">${esc(money(ds.pnl))}</span></div>`+items.map(row).join(''):'';
+  }else dl.innerHTML='';
+}
+
+function row(b){
+  const img=b.icon?`<img src="${esc(b.icon)}" alt="" loading="lazy" onerror="this.className='ph';this.removeAttribute('src')">`:'<span class="ph"></span>';
+  const tag=b.pending?' · <b>por cobrar</b>':'';
+  return `<a class="bet" href="https://polymarket.com/event/${encodeURIComponent(b.slug)}" target="_blank" rel="noopener">${img}
+    <div class="bt"><div class="tt">${esc(b.title)}</div><div class="sub"><b>${esc(b.outcome)}</b> a ${(b.avg*100).toFixed(1)}¢ · ${esc(money(b.risk,false))}${tag}</div></div>
+    <div class="pn ${cls(b.pnl)}">${esc(money(b.pnl))}<small>${b.risk>0?(b.pnl/b.risk*100>0?'+':'')+(b.pnl/b.risk*100).toFixed(0)+'%':''}</small></div></a>`;
+}
+
+function renderOp(){
+  const o=S.open,risk=o.reduce((a,b)=>a+b.risk,0),val=o.reduce((a,b)=>a+b.val,0),pnl=val-risk;
+  $('#op').innerHTML=!o.length?'<div class="empty">No tienes apuestas abiertas.</div>':
+    `<div class="tot"><div><div class="k">Arriesgado</div><div class="v">${esc(money(risk,false))}</div></div><div><div class="k">Valor actual</div><div class="v">${esc(money(val,false))}</div></div><div><div class="k">P&amp;L abierto</div><div class="v ${cls(pnl)}">${esc(money(pnl))}</div></div></div>`+
+    o.map(b=>{
+      const img=b.icon?`<img src="${esc(b.icon)}" alt="" loading="lazy" onerror="this.className='ph';this.removeAttribute('src')">`:'<span class="ph"></span>';
+      return `<a class="bet" href="https://polymarket.com/event/${encodeURIComponent(b.slug)}" target="_blank" rel="noopener">${img}
+      <div class="bt"><div class="tt">${esc(b.title)}</div><div class="sub"><b>${esc(b.outcome)}</b> ${(b.avg*100).toFixed(1)}¢ → ${(b.cur*100).toFixed(1)}¢ · ${b.size.toFixed(1)} acciones${isFinite(b.end)?' · cierra '+esc(fdate(b.end)):''}</div></div>
+      <div class="pn ${cls(b.pnl)}">${esc(money(b.pnl))}<small>vale ${esc(money(b.val,false))}</small></div></a>`}).join('');
+}
+
+function renderSt(){
+  const q=S.q.toLowerCase(),list=q?S.settled.filter(b=>(b.title+' '+b.outcome).toLowerCase().includes(q)):S.settled;
+  if(!list.length){$('#st').innerHTML='<div class="empty">'+(q?'Nada coincide con tu búsqueda.':'Todavía no tienes apuestas cerradas.')+'</div>';return}
+  let h='',last='';
+  for(const b of list.slice(0,S.shown)){const d=fdate(b.ts);if(d!==last){h+=`<div class="dh"><span>${esc(d)}</span></div>`;last=d}h+=row(b)}
+  if(list.length>S.shown)h+=`<button class="more" id="more" type="button">Ver más (${list.length-S.shown})</button>`;
+  $('#st').innerHTML=h;
+}
+
+function render(){
+  for(const t of['op','an','st']){$('#t-'+t).setAttribute('aria-selected',S.tab===t);$('#v-'+t).hidden=S.tab!==t}
+  $('#t-op').textContent='Abiertas ('+S.open.length+')';
+  if(S.tab==='an')renderAn();else if(S.tab==='op')renderOp();else renderSt();
+  ago();
+}
+function ago(){
+  if(!S.updated)return;const m=Math.round((Date.now()-S.updated)/60000);
+  $('#ago').textContent=m<1?'ahora':m<60?'hace '+m+' min':'hace '+Math.round(m/60)+' h';
+}
+
+$('#find').addEventListener('submit',e=>{e.preventDefault();load($('#inp').value)});
+$('#refresh').addEventListener('click',()=>{if(S.raw)load(S.raw)});
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{S.tab=t.dataset.t;render()}));
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{S.mode=b.dataset.m;S.sel=null;render()}));
+$('#prev').addEventListener('click',()=>{const y=S.cur.getFullYear(),m=S.cur.getMonth();S.cur=S.mode==='M'?new Date(y,m-1,1):new Date(y-1,m,1);S.sel=null;render()});
+$('#next').addEventListener('click',()=>{const y=S.cur.getFullYear(),m=S.cur.getMonth();S.cur=S.mode==='M'?new Date(y,m+1,1):new Date(y+1,m,1);S.sel=null;render()});
+$('#grid').addEventListener('click',e=>{
+  const c=e.target.closest('.cell');if(!c)return;
+  if(c.dataset.day){S.sel=S.sel===c.dataset.day?null:c.dataset.day}
+  else if(c.dataset.month){S.cur=new Date(S.cur.getFullYear(),+c.dataset.month,1);S.mode='M';S.sel=null}
+  else if(c.dataset.year){S.cur=new Date(+c.dataset.year,0,1);S.mode='Y'}
+  render();
+});
+$('#q').addEventListener('input',e=>{S.q=e.target.value;S.shown=150;renderSt()});
+$('#st').addEventListener('click',e=>{if(e.target.id==='more'){S.shown+=150;renderSt()}});
+const unit=$('#unit');unit.value=S.unit||'';
+unit.addEventListener('input',()=>{const v=parseFloat(unit.value.replace(',','.'));S.unit=v>0?v:0;store.set('pm_unit',S.unit);render()});
+$('#copy').addEventListener('click',async()=>{
+  const link=location.href.split(/[?#]/)[0]+'?w='+encodeURIComponent(S.addr||S.raw);
+  try{await navigator.clipboard.writeText(link);$('#copymsg').textContent='Link copiado. Ábrelo y verás tus bets directo.'}
+  catch(e){$('#copymsg').textContent=link}
+});
+setInterval(ago,30000);
+setInterval(()=>{if(S.raw&&document.visibilityState==='visible')load(S.raw,true)},120000);
+
+const params=new URLSearchParams(location.search);
+const start=params.get('w')||(location.hash.length>3?decodeURIComponent(location.hash.slice(1)):'')||store.get('pm_addr')||'';
+if(start){$('#inp').value=start;load(start)}
+}
+</script>
+</body>
+</html>

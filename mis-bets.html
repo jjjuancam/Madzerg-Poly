@@ -160,7 +160,17 @@ const short=a=>a.slice(0,6)+'…'+a.slice(-4);
 
 function status(msg,err){const s=$('#status');s.textContent=msg;s.classList.toggle('err',!!err);s.hidden=!msg}
 
-async function getJSON(u){const r=await fetch(u,{headers:{accept:'application/json'}});if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
+const PROX=[u=>u,u=>'https://api.allorigins.win/raw?url='+encodeURIComponent(u),u=>'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(u),u=>'https://corsproxy.io/?url='+encodeURIComponent(u)];
+let pi=+store.get('pm_px')||0;
+async function getJSON(u){
+  let last;
+  for(let k=0;k<PROX.length;k++){
+    const i=(pi+k)%PROX.length;
+    try{const r=await fetch(PROX[i](u));if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();if(i!==pi){pi=i;store.set('pm_px',i)}return j}
+    catch(e){last=e}
+  }
+  throw last;
+}
 async function pages(base,limit,max,onp){
   const out=[];
   for(let off=0;off<max;off+=limit){
@@ -220,8 +230,7 @@ async function load(raw,quiet){
     status('');$('#prof').style.display='flex';$('#app').hidden=false;render();
   }catch(e){
     if(e.message==='NOTFOUND')status('No encontré esa cuenta. Pega la dirección 0x… que aparece en tu perfil de Polymarket.',true);
-    else if(e instanceof TypeError)status('No pude conectar con Polymarket. Abre esta página en Safari o Chrome (no dentro del visor de otra app) y revisa tu internet.',true);
-    else status('Polymarket respondió con un error ('+e.message+'). Intenta de nuevo en un momento.',true);
+    else status('No pude traer tus datos de Polymarket ('+(e&&e.message||'sin conexión')+'). Revisa tu internet y toca Ver otra vez en un minuto.',true);
   }
   S.busy=false;
 }
