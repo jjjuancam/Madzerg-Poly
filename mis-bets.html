@@ -46,7 +46,9 @@ button{cursor:pointer}
 .upd{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--mut);height:40px;padding:0 2px}
 .dot{width:6px;height:6px;border-radius:50%;background:var(--win);box-shadow:0 0 0 3px rgba(61,220,151,.15)}
 .busy .dot{animation:p 1s ease-in-out infinite}
+.rf{font-size:15px;color:var(--ink);margin-left:2px}.busy .rf{animation:spin 1s linear infinite;display:inline-block}@keyframes spin{to{transform:rotate(360deg)}}
 @keyframes p{50%{opacity:.25}}
+.note{font-size:12.5px;color:var(--mut);text-align:right;min-height:0}.note:empty{display:none}.note.err{color:var(--loss)}
 .setup{padding:34px 0 10px}
 .setup h1{font-size:28px;font-weight:500;letter-spacing:-.03em;margin:0 0 6px;line-height:1.1}
 .setup p{margin:0 0 18px;color:var(--mut)}
@@ -58,9 +60,10 @@ button{cursor:pointer}
 </style>
 <header class="top" id="top">
   <button class="who" id="who" type="button" aria-label="Change wallet"><span class="av" id="av">·</span><span><b id="pname">Bets</b><small id="paddr"></small></span></button>
-  <button class="upd" id="upd" type="button" aria-label="Refresh"><span class="dot"></span><span id="ago"></span></button>
+  <button class="upd" id="upd" type="button" aria-label="Refresh"><span class="dot"></span><span id="ago"></span><span class="rf" aria-hidden="true">↻</span></button>
 </header>
 
+<div class="note" id="note"></div>
 <section class="setup" id="setup">
   <h1>Your Polymarket, tracked.</h1>
   <p>Paste your wallet address to see your bets.</p>
@@ -174,6 +177,7 @@ button{cursor:pointer}
 .set{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);display:grid;gap:12px;font-size:13.5px;color:var(--mut)}
 .set label{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .set input{width:84px;height:34px;border:1px solid var(--line);border-radius:8px;padding:0 10px;text-align:right;font-size:16px;color:var(--ink)}
+.tok{display:grid;gap:6px}.tok input{width:100%;height:42px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:16px;color:var(--ink);text-align:left}.tok small{color:var(--win)}
 .set button{height:42px;border:1px solid var(--line);border-radius:10px;color:var(--ink);font-size:14px}
 </style>
   <section id="v-op" hidden><div id="op"></div></section>
@@ -181,9 +185,10 @@ button{cursor:pointer}
 
   <div class="set">
     <label>Unit size (USDC) — 0 shows dollars<input id="unit" inputmode="decimal" placeholder="0"></label>
+    <div class="tok"><span>Sync key — lets ↻ pull fresh data from Polymarket</span><input id="tok" type="password" placeholder="github_pat_…" autocomplete="off" autocapitalize="off" spellcheck="false"><small id="tokmsg"></small></div>
     <button id="copy" type="button">Copy my personal link</button>
     <div id="copymsg"></div>
-    <div>Synced from Polymarket every 10–15 min.</div>
+    <div>Syncs from Polymarket every 10–15 min, or on tap with a sync key.</div>
   </div>
 </main>
 
@@ -245,6 +250,42 @@ function build(pos,closed){
   S.settled=[...cl,...res].filter(b=>isFinite(b.pnl)&&isFinite(b.ts)).sort((a,b)=>b.ts-a.ts);
 }
 
+const GH=(()=>{const h=location.hostname,o=h.endsWith('.github.io')?h.split('.')[0]:'jjjuancam',r=location.pathname.split('/').filter(Boolean)[0]||'Madzerg-Poly';return{o,r:/\.html$/.test(r)?'Madzerg-Poly':r}})();
+const tok=()=>store.get('pm_gh')||'';
+const ghH=t=>({Authorization:'Bearer '+t,'X-GitHub-Api-Version':'2022-11-28'});
+async function snapFetch(addr){
+  const t=tok();
+  if(t){try{const r=await fetch(`https://api.github.com/repos/${GH.o}/${GH.r}/contents/data/${addr}.json?ref=main`,{headers:{...ghH(t),Accept:'application/vnd.github.raw+json'},cache:'no-store'});if(r.ok)return await r.json()}catch(e){}}
+  const r=await fetch('data/'+addr+'.json?t='+Date.now(),{cache:'no-store'});
+  if(!r.ok)throw new Error(r.status===404?'NODATA':'HTTP '+r.status);
+  return r.json();
+}
+function apply(addr,snap){
+  store.set('pm_addr',addr);
+  if(addr!==S.addr){S.addr=addr;setProfile(addr,snap.profile)}
+  build(snap.positions||[],snap.closed||[]);S.updated=snap.updated||Date.now();
+  status('');$('#setup').hidden=true;$('#app').hidden=false;render();
+}
+const note=(m,err)=>{const n=$('#note');n.textContent=m||'';n.className='note'+(err?' err':'')};
+async function sync(){
+  if(!S.addr||S.syncing)return;
+  const t=tok();
+  if(!t){note('Showing the latest saved copy. Add a sync key below to refresh from Polymarket on tap.');load(S.addr,true);return}
+  S.syncing=true;$('#top').classList.add('busy');ago();note('');
+  const before=S.updated||0;
+  try{
+    const r=await fetch(`https://api.github.com/repos/${GH.o}/${GH.r}/actions/workflows/update.yml/dispatches`,{method:'POST',headers:{...ghH(t),Accept:'application/vnd.github+json','Content-Type':'application/json'},body:JSON.stringify({ref:'main'})});
+    if([401,403,404].includes(r.status))throw new Error('KEY');
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    let done=false;
+    for(let i=0;i<30&&!done;i++){
+      await new Promise(z=>setTimeout(z,i?7000:15000));
+      try{const snap=await snapFetch(S.addr);if((snap.updated||0)>before){apply(S.addr,snap);done=true}}catch(e){}
+    }
+    if(!done)note('Sync is taking longer than usual. It will show up on its own.',true);
+  }catch(e){note(e.message==='KEY'?'Your sync key isn’t valid or lacks permission. Check it below.':'Couldn’t start a sync ('+e.message+').',true)}
+  S.syncing=false;$('#top').classList.remove('busy');ago();
+}
 async function load(raw,quiet){
   if(S.busy)return;raw=(raw||'').trim();
   const m=raw.match(/0x[a-fA-F0-9]{40}/);
@@ -252,13 +293,7 @@ async function load(raw,quiet){
   const addr=m[0].toLowerCase();
   S.busy=true;$('#top').classList.add('busy');if(!quiet)status('Loading…');
   try{
-    const r=await fetch('data/'+addr+'.json?t='+Date.now(),{cache:'no-store'});
-    if(!r.ok)throw new Error(r.status===404?'NODATA':'HTTP '+r.status);
-    const snap=await r.json();
-    store.set('pm_addr',addr);
-    if(addr!==S.addr){S.addr=addr;setProfile(addr,snap.profile)}
-    build(snap.positions||[],snap.closed||[]);S.updated=snap.updated||Date.now();
-    status('');$('#setup').hidden=true;$('#app').hidden=false;render();
+    apply(addr,await snapFetch(addr));
   }catch(e){
     $('#setup').hidden=false;
     status(e.message==='NODATA'?'No synced data for this wallet yet. New wallets sync within ~10 minutes.':'Couldn’t load your data ('+e.message+'). Check your connection and try again.',true);
@@ -382,10 +417,12 @@ function render(){
   if(S.tab==='an')renderAn();else if(S.tab==='op')renderOp();else renderSt();
   ago();
 }
-function ago(){if(!S.updated)return;const m=Math.round((Date.now()-S.updated)/60000);$('#ago').textContent=m<1?'just now':m<60?m+'m ago':Math.round(m/60)+'h ago'}
+function ago(){if(S.syncing){$('#ago').textContent='syncing…';return}if(!S.updated)return;const m=Math.round((Date.now()-S.updated)/60000);$('#ago').textContent=m<1?'just now':m<60?m+'m ago':Math.round(m/60)+'h ago'}
 
 $('#find').addEventListener('submit',e=>{e.preventDefault();load($('#inp').value)});
-$('#upd').addEventListener('click',()=>{if(S.addr)load(S.addr,true)});
+$('#upd').addEventListener('click',sync);
+const tk=$('#tok');tk.value=tok();
+tk.addEventListener('change',()=>{store.set('pm_gh',tk.value.trim());$('#tokmsg').textContent=tk.value.trim()?'Saved on this device.':'Removed.'});
 $('#who').addEventListener('click',()=>{if(!S.addr)return;const s=$('#setup');s.hidden=!s.hidden;if(!s.hidden){$('#inp').value=S.addr;$('#inp').focus()}});
 document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>{S.tab=t.dataset.t;render()}));
 document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{S.mode=b.dataset.m;S.sel=null;render()}));

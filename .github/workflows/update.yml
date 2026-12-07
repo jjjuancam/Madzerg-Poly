@@ -16,9 +16,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
       - run: node scripts/fetch.mjs
         env:
           WALLETS: '0x474605928c84c242eada0fd4d44dd7eac97c42aa'
