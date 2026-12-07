@@ -193,9 +193,9 @@ function setProfile(addr,p){
 function build(pos,closed){
   const base=p=>({title:p.title||'Market',outcome:p.outcome||'',icon:p.icon||'',slug:p.eventSlug||p.slug||'',avg:+p.avgPrice||0});
   S.open=pos.filter(p=>!p.redeemable&&+p.size>0.0001).map(p=>({...base(p),size:+p.size,cur:+p.curPrice,risk:+p.initialValue,val:+p.currentValue,pnl:+p.cashPnl,end:toMs(p.endDate)})).sort((a,b)=>b.val-a.val);
-  const res=pos.filter(p=>p.redeemable).map(p=>({...base(p),risk:+p.initialValue,pnl:+p.cashPnl,ts:toMs(p.timestamp??p.endDate),pending:+p.cashPnl>0}));
+  const res=pos.filter(p=>p.redeemable).map(p=>({...base(p),risk:+p.initialValue,pnl:+p.cashPnl,ts:toMs(p.gameTime??p.timestamp??p.endDate),pending:+p.cashPnl>0}));
   res.forEach(b=>{if(!isFinite(b.ts))b.ts=Date.now()});
-  const cl=closed.map(p=>({...base(p),risk:(+p.avgPrice||0)*(+p.totalBought||0),pnl:+p.realizedPnl,ts:toMs(p.timestamp??p.endDate)}));
+  const cl=closed.map(p=>({...base(p),risk:(+p.avgPrice||0)*(+p.totalBought||0),pnl:+p.realizedPnl,ts:toMs(p.gameTime??p.timestamp??p.endDate)}));
   S.settled=[...cl,...res].filter(b=>isFinite(b.pnl)&&isFinite(b.ts)).sort((a,b)=>b.ts-a.ts);
 }
 

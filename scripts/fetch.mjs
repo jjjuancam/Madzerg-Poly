@@ -36,15 +36,34 @@ for (const w of (process.env.WALLETS || '').split(/[\s,]+/).filter(Boolean)) {
   const open = await all('OPEN', a);
   const red = [...await all('REDEEMABLE', a), ...await all('REDEEMABLE_LOST', a).catch(() => [])];
   const closed = await all('CLOSED', a);
+  // Hora del juego (o de cierre) de cada mercado, desde Gamma
+  const ids = [...new Set([...open, ...red, ...closed].map(p => p.condition_id).filter(Boolean))];
+  const when = {};
+  const pt = s => { if (!s) return NaN; s = String(s).trim().replace(' ', 'T').replace(/([+-]\d\d)$/, '$1:00'); if (/^\d{4}-\d{2}-\d{2}$/.test(s)) s += 'T12:00:00Z'; return Date.parse(s); };
+  for (let i = 0; i < ids.length; i += 20) {
+    const q = ids.slice(i, i + 20).map(c => 'condition_ids=' + c).join('&');
+    for (const extra of ['', '&closed=true']) {
+      try {
+        const ms = await get(`${G}/markets?${q}&limit=100${extra}`);
+        for (const m of (Array.isArray(ms) ? ms : [])) {
+          const t = [m.gameStartTime, m.closedTime, m.endDate].map(pt).find(isFinite);
+          if (m.conditionId && isFinite(t)) when[m.conditionId.toLowerCase()] = t;
+        }
+      } catch (e) { console.log('gamma', e.message); }
+    }
+  }
+  const gt = p => when[String(p.condition_id || '').toLowerCase()] ?? null;
+  const redSet = new Set(red.map(p => p.token_id));
   const seen = new Set();
   const positions = [
-    ...open.map(p => ({ ...base(p), size: n(p.current_size), curPrice: n(p.current_price), initialValue: n(p.avg_price) * n(p.current_size), currentValue: n(p.current_value), cashPnl: n(p.unrealized_pnl), redeemable: false })),
-    ...red.filter(p => !seen.has(p.token_id) && seen.add(p.token_id)).map(p => ({ ...base(p), size: n(p.current_size), curPrice: n(p.current_price), initialValue: n(p.avg_price) * n(p.total_size), currentValue: n(p.current_value), cashPnl: n(p.total_pnl), redeemable: true, timestamp: p.last_event_at }))
+    ...open.filter(p => !p.redeemable && !redSet.has(p.token_id)).map(p => ({ ...base(p), size: n(p.current_size), curPrice: n(p.current_price), initialValue: n(p.avg_price) * n(p.current_size), currentValue: n(p.current_value), cashPnl: n(p.unrealized_pnl), redeemable: false, gameTime: gt(p) })),
+    ...red.filter(p => !seen.has(p.token_id) && seen.add(p.token_id)).map(p => ({ ...base(p), size: n(p.current_size), curPrice: n(p.current_price), initialValue: n(p.avg_price) * n(p.total_size), currentValue: n(p.current_value), cashPnl: n(p.total_pnl), redeemable: true, timestamp: p.last_event_at, gameTime: gt(p) }))
   ];
-  const cl = closed.map(p => ({ ...base(p), totalBought: n(p.total_size), realizedPnl: n(p.realized_pnl), timestamp: p.last_event_at }));
+  const cl = closed.map(p => ({ ...base(p), totalBought: n(p.total_size), realizedPnl: n(p.realized_pnl), timestamp: p.last_event_at, gameTime: gt(p) }));
   const src = open[0] || closed[0] || red[0] || {};
   let profile = { name: src.name || null, profileImage: src.profile_image || null };
   if (!profile.name) { try { const p = await get(`${G}/public-profile?address=${a}`); profile = { name: p.name || p.pseudonym || null, profileImage: p.profileImage || null }; } catch (e) {} }
   await writeFile(`data/${a}.json`, JSON.stringify({ address: a, updated: Date.now(), profile, positions, closed: cl }));
+  console.log(a, 'fechas de juego:', Object.keys(when).length, '/', ids.length);
   console.log(a, 'listo:', positions.length, 'abiertas/por cobrar,', cl.length, 'cerradas');
 }
