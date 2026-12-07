@@ -20,8 +20,8 @@
    LAYOUT: single narrow column, max 480px, small type, lots of air */
 :root{color-scheme:dark;--bg:#0a0a0a;--card:#131313;--line:#222;--ink:#ededed;--mut:#7a7a7a;--dim:#4a4a4a;--win:#3ddc97;--loss:#ff6b6b}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Geist,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased}
-.wrap{max-width:480px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 18px max(32px,env(safe-area-inset-bottom))}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.45 Geist,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased}
+.wrap{max-width:520px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 18px max(32px,env(safe-area-inset-bottom))}
 button,input{font:inherit;color:inherit;background:none;border:0}
 button{cursor:pointer}
 .num{font-family:'Geist Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
@@ -36,11 +36,11 @@ button{cursor:pointer}
 <style>
 .top{display:flex;align-items:center;justify-content:space-between;height:40px}
 .who{display:flex;align-items:center;gap:10px;text-align:left;min-height:40px}
-.av{width:28px;height:28px;border-radius:50%;background:#1d1d1d;display:grid;place-items:center;font-size:12px;color:var(--mut);overflow:hidden;flex:none}
+.av{width:34px;height:34px;border-radius:50%;background:#1d1d1d;display:grid;place-items:center;font-size:12px;color:var(--mut);overflow:hidden;flex:none}
 .av img{width:100%;height:100%;object-fit:cover}
-.who b{font-weight:500;font-size:14px}
-.who small{display:block;font-size:11px;color:var(--dim);line-height:1.2}
-.upd{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--mut);height:40px;padding:0 2px}
+.who b{font-weight:500;font-size:16px}
+.who small{display:block;font-size:12px;color:var(--dim);line-height:1.2}
+.upd{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--mut);height:40px;padding:0 2px}
 .dot{width:6px;height:6px;border-radius:50%;background:var(--win);box-shadow:0 0 0 3px rgba(61,220,151,.15)}
 .busy .dot{animation:p 1s ease-in-out infinite}
 @keyframes p{50%{opacity:.25}}
@@ -67,25 +67,25 @@ button{cursor:pointer}
 
 <style>
 .tabs{display:flex;gap:20px;border-bottom:1px solid var(--line);margin:14px 0 0}
-.tab{height:38px;color:var(--mut);font-size:13px;position:relative}
+.tab{height:44px;color:var(--mut);font-size:15px;position:relative}
 .tab[aria-selected=true]{color:var(--ink)}
 .tab[aria-selected=true]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:var(--ink)}
 .hero{padding:22px 0 4px}
-.lbl{font-size:12px;color:var(--mut)}
-.big{font-size:clamp(36px,11vw,48px);font-weight:500;line-height:1.05;margin:4px 0 2px;white-space:nowrap}
-.fig{position:relative;height:84px;margin:12px -2px 0}
+.lbl{font-size:13.5px;color:var(--mut)}
+.big{font-size:clamp(40px,12.5vw,56px);font-weight:500;line-height:1.05;margin:4px 0 2px;white-space:nowrap}
+.fig{position:relative;height:100px;margin:12px -2px 0}
 .fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:16px 0}
-.kpis div{background:var(--bg);padding:10px 10px 9px}
-.kpis span{display:block;font-size:11px;color:var(--mut)}
-.kpis b{font-weight:500;font-size:14px;white-space:nowrap}
+.kpis div{background:var(--bg);padding:12px 11px 11px}
+.kpis span{display:block;font-size:12.5px;color:var(--mut)}
+.kpis b{font-weight:500;font-size:16.5px;white-space:nowrap}
 .ctl{display:flex;justify-content:space-between;align-items:center;margin:4px 0 10px}
 .per{display:flex;align-items:center;gap:2px}
-.per button{width:36px;height:36px;font-size:18px;color:var(--mut)}
+.per button{width:42px;height:42px;font-size:21px;color:var(--mut)}
 .per button:disabled{opacity:.25}
-.per span{font-weight:500;font-size:13px;min-width:96px;text-align:center}
+.per span{font-weight:500;font-size:15px;min-width:100px;text-align:center}
 .seg{display:flex;background:var(--card);border-radius:9px;padding:3px}
-.seg button{height:30px;padding:0 11px;font-size:12px;color:var(--mut);border-radius:7px}
+.seg button{height:36px;padding:0 13px;font-size:14px;color:var(--mut);border-radius:7px}
 .seg button[aria-pressed=true]{background:#262626;color:var(--ink)}
 </style>
 <main id="app" hidden>
@@ -109,18 +109,18 @@ button{cursor:pointer}
 
 <style>
 .dow,.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
-.dow{font-size:10px;color:var(--dim);text-align:center;margin-bottom:4px}
-.cell{position:relative;border-radius:8px;background:var(--card);min-height:46px;padding:5px 3px 4px;text-align:center;font-size:10px;border:1px solid transparent;display:flex;flex-direction:column;justify-content:space-between;color:var(--ink)}
+.dow{font-size:12px;color:var(--dim);text-align:center;margin-bottom:4px}
+.cell{position:relative;border-radius:8px;background:var(--card);min-height:58px;padding:6px 3px 5px;text-align:center;font-size:12px;border:1px solid transparent;display:flex;flex-direction:column;justify-content:space-between;color:var(--ink)}
 .cell .d{color:rgba(237,237,237,.38);text-align:left;padding-left:3px;line-height:1}
-.cell .p{font-family:'Geist Mono',monospace;font-size:clamp(9px,2.6vw,11px);letter-spacing:-.04em;white-space:nowrap}
-.cell .r{color:rgba(237,237,237,.6);font-size:9px;line-height:1}
+.cell .p{font-family:'Geist Mono',monospace;font-size:clamp(11px,3.3vw,14px);letter-spacing:-.04em;white-space:nowrap}
+.cell .r{color:rgba(237,237,237,.6);font-size:11px;line-height:1}
 .cell.today .d{color:var(--ink)}
 .cell.sel{border-color:var(--ink)}
 .cell.blank{background:none}
 .months{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.months .cell{min-height:58px;padding:8px 6px;font-size:11px}
-.months .cell .p{font-size:12px}
-.empty{color:var(--mut);text-align:center;padding:28px 10px;font-size:13px}
+.months .cell{min-height:70px;padding:9px 6px;font-size:13px}
+.months .cell .p{font-size:14.5px}
+.empty{color:var(--mut);text-align:center;padding:30px 10px;font-size:15px}
 </style>
     <div id="grid"></div>
     <div id="daylist"></div>
@@ -129,23 +129,23 @@ button{cursor:pointer}
 <style>
 .sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:16px 0 6px}
 .sum div{background:var(--bg);padding:10px}
-.sum span{display:block;font-size:11px;color:var(--mut)}
-.sum b{font-weight:500;font-size:15px;white-space:nowrap}
+.sum span{display:block;font-size:12.5px;color:var(--mut)}
+.sum b{font-weight:500;font-size:17px;white-space:nowrap}
 .search{width:100%;height:40px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font-size:16px;margin:16px 0 4px;background:var(--card)}
 .bet{display:flex;align-items:center;gap:11px;padding:11px 0;border-bottom:1px solid #181818;color:inherit;text-decoration:none}
-.bet img,.bet .ph{width:32px;height:32px;border-radius:8px;object-fit:cover;background:#1d1d1d;flex:none}
+.bet img,.bet .ph{width:38px;height:38px;border-radius:8px;object-fit:cover;background:#1d1d1d;flex:none}
 .bt{flex:1}
-.tt{font-size:13px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
-.sub{font-size:11px;color:var(--mut);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pn{text-align:right;font-size:13px;white-space:nowrap}
-.pn small{display:block;font-size:10px;color:var(--mut)}
-.tag{font-size:10px;color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-left:4px}
-.dh{display:flex;justify-content:space-between;font-size:11px;color:var(--mut);margin:18px 0 0;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.tt{font-size:15px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.sub{font-size:12.5px;color:var(--mut);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pn{text-align:right;font-size:15px;white-space:nowrap}
+.pn small{display:block;font-size:11.5px;color:var(--mut)}
+.tag{font-size:11px;color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-left:4px}
+.dh{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mut);margin:18px 0 0;padding-bottom:4px;border-bottom:1px solid var(--line)}
 .more{width:100%;height:40px;margin-top:14px;border:1px solid var(--line);border-radius:10px;color:var(--mut);font-size:13px}
-.set{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);display:grid;gap:12px;font-size:12px;color:var(--mut)}
+.set{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);display:grid;gap:12px;font-size:13.5px;color:var(--mut)}
 .set label{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .set input{width:84px;height:34px;border:1px solid var(--line);border-radius:8px;padding:0 10px;text-align:right;font-size:16px;color:var(--ink)}
-.set button{height:36px;border:1px solid var(--line);border-radius:9px;color:var(--ink);font-size:12px}
+.set button{height:42px;border:1px solid var(--line);border-radius:10px;color:var(--ink);font-size:14px}
 </style>
   <section id="v-op" hidden><div id="op"></div></section>
   <section id="v-st" hidden><input class="search" id="q" placeholder="Search markets" autocomplete="off"><div id="st"></div></section>
