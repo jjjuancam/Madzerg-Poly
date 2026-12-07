@@ -27,10 +27,13 @@ button{cursor:pointer}
 .num{font-family:'Geist Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .win{color:var(--win)}.loss{color:var(--loss)}.mut{color:var(--mut)}
 :focus-visible{outline:1px solid var(--ink);outline-offset:2px;border-radius:6px}
+.glow{position:fixed;left:-20vw;right:-20vw;top:-25vh;height:85vh;pointer-events:none;z-index:0;background:radial-gradient(55% 50% at 50% 38%,var(--gc,rgba(61,220,151,.14)),transparent 72%)}
+.wrap{position:relative;z-index:1}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<div class="glow" id="glow"></div>
 <div class="wrap">
 
 <style>
@@ -70,7 +73,17 @@ button{cursor:pointer}
 .tab{height:44px;color:var(--mut);font-size:15px;position:relative}
 .tab[aria-selected=true]{color:var(--ink)}
 .tab[aria-selected=true]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:var(--ink)}
+.chips{display:flex;gap:6px;overflow-x:auto;margin:0 -18px;padding:12px 18px 2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;display:flex;align-items:center;gap:6px;height:34px;padding:0 12px 0 9px;border-radius:999px;border:1px solid var(--line);font-size:13px;color:var(--mut);background:rgba(255,255,255,.02)}
+.chip svg{width:15px;height:15px;color:var(--c,var(--mut))}
+.chip[aria-pressed=true]{color:var(--ink);border-color:var(--c,#555);background:color-mix(in srgb,var(--c,#888) 16%,transparent)}
+.chip i{font-style:normal;color:var(--dim);font-size:11px}
 .hero{padding:22px 0 4px}
+.big.win{text-shadow:0 0 34px rgba(61,220,151,.38)}.big.loss{text-shadow:0 0 34px rgba(255,107,107,.32)}
+.anim .ln{stroke-dasharray:1;stroke-dashoffset:1;animation:dr 1.3s cubic-bezier(.25,.7,.2,1) forwards}
+.anim .fx{opacity:0;animation:fi 1s .4s ease-out forwards}
+@keyframes dr{to{stroke-dashoffset:0}}@keyframes fi{to{opacity:1}}
 .lbl{font-size:13.5px;color:var(--mut)}
 .big{font-size:clamp(40px,12.5vw,56px);font-weight:500;line-height:1.05;margin:4px 0 2px;white-space:nowrap}
 .fig{position:relative;height:100px;margin:12px -2px 0}
@@ -94,6 +107,7 @@ button{cursor:pointer}
     <button class="tab" role="tab" data-t="op" id="t-op">Open</button>
     <button class="tab" role="tab" data-t="st" id="t-st">History</button>
   </nav>
+  <div class="chips" id="chips"></div>
 
   <section id="v-an">
     <div class="hero">
@@ -102,6 +116,7 @@ button{cursor:pointer}
       <div class="fig"><svg id="spark" aria-label="Cumulative profit"></svg></div>
     </div>
     <div class="kpis" id="kpis"></div>
+    <div class="cards" id="cards"></div>
     <div class="ctl">
       <div class="per"><button id="prev" type="button" aria-label="Previous">‹</button><span id="pname2"></span><button id="next" type="button" aria-label="Next">›</button></div>
       <div class="seg"><button data-m="M" type="button">M</button><button data-m="Y" type="button">Y</button><button data-m="A" type="button">All</button></div>
@@ -121,9 +136,23 @@ button{cursor:pointer}
 .months .cell{min-height:70px;padding:9px 6px;font-size:13px}
 .months .cell .p{font-size:14.5px}
 .empty{color:var(--mut);text-align:center;padding:30px 10px;font-size:15px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:-4px 0 20px}
+.card{border-radius:14px;padding:11px 11px 12px;background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.015));border:1px solid rgba(255,255,255,.07);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.card span{display:block;font-size:12px;color:var(--mut)}
+.card b{display:block;font-weight:500;font-size:clamp(14px,4.4vw,19px);margin:3px 0 3px;white-space:nowrap}
+.card p{margin:0;font-size:11.5px;color:var(--mut);line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sec{font-size:13.5px;color:var(--mut);margin:30px 0 4px}
+.sp{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #181818;width:100%;text-align:left}
+.sb{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none;color:var(--c);background:color-mix(in srgb,var(--c) 15%,transparent)}
+.sb svg{width:20px;height:20px}
+.spm{flex:1}.spm b{font-weight:500;font-size:15px}
+.spm small{display:block;font-size:12px;color:var(--mut)}
+.bar{height:3px;border-radius:2px;background:#1c1c1c;margin-top:7px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:2px}
 </style>
     <div id="grid"></div>
     <div id="daylist"></div>
+    <div id="bysport"></div>
   </section>
 
 <style>
@@ -167,7 +196,7 @@ const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},se
 const MO=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const MOL=['January','February','March','April','May','June','July','August','September','October','November','December'];
 const now=new Date();
-const S={addr:null,open:[],settled:[],tab:'an',mode:'M',cur:new Date(now.getFullYear(),now.getMonth(),1),unit:parseFloat(store.get('pm_unit'))||0,sel:null,q:'',shown:150,updated:null,busy:false,spark:[]};
+const S={sport:'',addr:null,open:[],settled:[],tab:'an',mode:'M',cur:new Date(now.getFullYear(),now.getMonth(),1),unit:parseFloat(store.get('pm_unit'))||0,sel:null,q:'',shown:150,updated:null,busy:false,spark:[]};
 
 const money=(v,sign=true)=>{
   if(!isFinite(v))v=0;
@@ -190,8 +219,25 @@ function setProfile(addr,p){
   if(p&&p.profileImage){const img=document.createElement('img');img.alt='';img.src=p.profileImage;img.onerror=()=>img.remove();av.textContent='';av.appendChild(img)}
 }
 
+const SPORTS={nba:['NBA','bb','#ff7a45'],wnba:['WNBA','bb','#ff7a45'],cbb:['NCAAB','bb','#ffb547'],cwbb:['NCAAW','bb','#ffb547'],nfl:['NFL','fb','#6b8cff'],cfb:['NCAAF','fb','#b48cff'],nhl:['NHL','hk','#5ad1e6'],mlb:['MLB','base','#ff6b8a'],ufc:['UFC','mma','#ff6b6b'],atp:['Tennis','ten','#c8e64b'],wta:['Tennis','ten','#c8e64b']};
+const SOCCER=['epl','ucl','uel','uecl','lal','laliga','bun','sea','fl1','mls','ere','por','bra','arg','mex','fifa'];
+const META={Soccer:{i:'soc',c:'#3ddc97'},Other:{i:'dot',c:'#9a9a9a'}};for(const v of Object.values(SPORTS))META[v[0]]={i:v[1],c:v[2]};
+const sport=x=>{const k=String(x||'').split('-')[0].toLowerCase();return SPORTS[k]?SPORTS[k][0]:SOCCER.includes(k)?'Soccer':'Other'};
+const ICO={bb:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.7 5.7c3 2.6 3 10 0 12.6M18.3 5.7c-3 2.6-3 10 0 12.6"/>',fb:'<path d="M4.6 19.4C3.2 13.6 7.4 6 19.4 4.6 20.8 10.4 16.6 18 4.6 19.4z"/><path d="M9.5 14.5l5-5M10.6 11.4l2 2M12.4 9.6l2 2"/>',hk:'<ellipse cx="12" cy="9" rx="8" ry="3"/><path d="M4 9v5c0 1.7 3.6 3 8 3s8-1.3 8-3V9"/>',base:'<circle cx="12" cy="12" r="9"/><path d="M7.2 4.4c2.2 2.3 2.2 12.9 0 15.2M16.8 4.4c-2.2 2.3-2.2 12.9 0 15.2"/>',soc:'<circle cx="12" cy="12" r="9"/><path d="M12 8l3.6 2.6-1.4 4.2H9.8l-1.4-4.2z"/>',mma:'<path d="M7 10V7a3 3 0 013-3h4a3 3 0 013 3v6a5 5 0 01-5 5h-1a4 4 0 01-4-4z"/><path d="M7 12h10"/>',ten:'<circle cx="12" cy="12" r="9"/><path d="M5.2 5.8c3.6 3 3.6 9.4 0 12.4M18.8 5.8c-3.6 3-3.6 9.4 0 12.4"/>',dot:'<circle cx="12" cy="12" r="4"/>'};
+const svgI=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[(META[k]||META.Other).i]}</svg>`;
+const badge=k=>`<span class="sb" style="--c:${(META[k]||META.Other).c}">${svgI(k)}</span>`;
+const fs=a=>S.sport?a.filter(b=>b.sp===S.sport):a;
+const RM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+let shownBig=null;
+function countTo(el,v){
+  const from=shownBig;shownBig=v;
+  if(from===null&&RM()||RM()||(from!==null&&Math.abs(v-from)<0.005)){el.textContent=money(v);return}
+  const f=from??0,t0=performance.now(),D=800;
+  const step=t=>{const k=Math.min(1,(t-t0)/D),e=1-Math.pow(1-k,3);el.textContent=money(f+(v-f)*e);if(k<1&&shownBig===v)requestAnimationFrame(step)};
+  requestAnimationFrame(step);
+}
 function build(pos,closed){
-  const base=p=>({title:p.title||'Market',outcome:p.outcome||'',icon:p.icon||'',slug:p.eventSlug||p.slug||'',avg:+p.avgPrice||0});
+  const base=p=>({sp:sport(p.eventSlug||p.slug),title:p.title||'Market',outcome:p.outcome||'',icon:p.icon||'',slug:p.eventSlug||p.slug||'',avg:+p.avgPrice||0});
   S.open=pos.filter(p=>!p.redeemable&&+p.size>0.0001).map(p=>({...base(p),size:+p.size,cur:+p.curPrice,risk:+p.initialValue,val:+p.currentValue,pnl:+p.cashPnl,end:toMs(p.endDate)})).sort((a,b)=>b.val-a.val);
   const res=pos.filter(p=>p.redeemable).map(p=>({...base(p),risk:+p.initialValue,pnl:+p.cashPnl,ts:toMs(p.gameTime??p.timestamp??p.endDate),pending:+p.cashPnl>0}));
   res.forEach(b=>{if(!isFinite(b.ts))b.ts=Date.now()});
@@ -233,16 +279,17 @@ function cell(label,list,attrs,extra,max){
 }
 
 function renderAn(){
-  const[a,b]=range(),list=S.settled.filter(x=>x.ts>=a&&x.ts<b),s=sum(list);
+  const[a,b]=range(),list=fs(S.settled).filter(x=>x.ts>=a&&x.ts<b),s=sum(list);
   const y=S.cur.getFullYear(),m=S.cur.getMonth();
   const pl=S.mode==='M'?MOL[m]+' '+y:S.mode==='Y'?String(y):'All time';
   $('#plbl').textContent='Profit · '+pl;$('#pname2').textContent=S.mode==='M'?MO[m]+' '+y:pl;
-  const pb=$('#pbig');pb.textContent=money(s.pnl);pb.className='big num '+cls(s.pnl);
+  const pb=$('#pbig');countTo(pb,s.pnl);pb.className='big num '+cls(s.pnl);
+  document.body.style.setProperty('--gc',s.pnl<-0.005?'rgba(255,107,107,.13)':'rgba(61,220,151,.15)');
   const wr=s.w+s.l?Math.round(s.w/(s.w+s.l)*100):0;
   $('#kpis').innerHTML=`<div><span>ROI</span><b class="num ${cls(s.roi)}">${s.roi>0?'+':''}${s.roi.toFixed(1)}%</b></div><div><span>Record</span><b class="num">${s.w}–${s.l}</b></div><div><span>Win rate</span><b class="num">${wr}%</b></div><div><span>Risked</span><b class="num">${esc(money(s.risk,false))}</b></div>`;
   document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.m===S.mode));
   $('#prev').disabled=S.mode==='A';$('#next').disabled=S.mode==='A'||b>Date.now();
-  S.spark=list;drawSpark();
+  S.spark=list;drawSpark();renderCards(list);renderSports(list);
   const g=$('#grid');
   if(S.mode==='M'){
     const by={};for(const x of list)(by[key(x.ts)]||(by[key(x.ts)]=[])).push(x);
@@ -254,7 +301,7 @@ function renderAn(){
     g.innerHTML=h+'</div>';
   }else{
     const groups=S.mode==='Y'?MO.map((n,i)=>({n,a:new Date(y,i,1).getTime(),b:new Date(y,i+1,1).getTime(),at:`data-month="${i}"`})):
-      [...new Set(S.settled.map(x=>new Date(x.ts).getFullYear()))].sort().map(yy=>({n:yy,a:new Date(yy,0,1).getTime(),b:new Date(yy+1,0,1).getTime(),at:`data-year="${yy}"`}));
+      [...new Set(fs(S.settled).map(x=>new Date(x.ts).getFullYear()))].sort().map(yy=>({n:yy,a:new Date(yy,0,1).getTime(),b:new Date(yy+1,0,1).getTime(),at:`data-year="${yy}"`}));
     const ls=groups.map(G=>list.filter(x=>x.ts>=G.a&&x.ts<G.b)),max=Math.max(1,...ls.map(l=>Math.abs(sum(l).pnl)));
     g.innerHTML=groups.length?'<div class="months">'+groups.map((G,i)=>cell(G.n,ls[i],G.at,'',max)).join('')+'</div>':'<div class="empty">No settled bets yet.</div>';
   }
@@ -263,18 +310,49 @@ function renderAn(){
   else dl.innerHTML='';
 }
 
+let sparkKey='';
 function drawSpark(){
   const svg=$('#spark'),W=svg.clientWidth,H=svg.clientHeight,l=S.spark.slice().sort((a,b)=>a.ts-b.ts);
-  if(!W||!l.length){svg.innerHTML=`<line x1="0" x2="${W}" y1="${H/2}" y2="${H/2}" style="stroke:var(--line)" stroke-dasharray="2 4"/>`;return}
+  if(!W)return;
+  if(!l.length){svg.classList.remove('anim');svg.innerHTML=`<line x1="0" x2="${W}" y1="${H/2}" y2="${H/2}" stroke="#2a2a2a" stroke-dasharray="2 4"/>`;sparkKey='';return}
   let c=0;const ys=[0,...l.map(b=>c+=b.pnl)],mn=Math.min(0,...ys),mx=Math.max(0,...ys),r=mx-mn||1;
-  const X=i=>(i/(ys.length-1||1))*W,Y=v=>4+(H-8)*(1-(v-mn)/r);
+  const X=i=>(i/(ys.length-1||1))*W,Y=v=>8+(H-16)*(1-(v-mn)/r);
   const d=ys.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join('');
-  const col=c>=0?'var(--win)':'var(--loss)';
-  svg.innerHTML=`<defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${col};stop-opacity:.22"/><stop offset="1" style="stop-color:${col};stop-opacity:0"/></linearGradient></defs>
-    <line x1="0" x2="${W}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" style="stroke:#2a2a2a" stroke-dasharray="2 4"/>
-    <path d="${d}L${W} ${H}L0 ${H}Z" fill="url(#sg)"/>
-    <path d="${d}" fill="none" style="stroke:${col}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
-    <circle cx="${X(ys.length-1).toFixed(1)}" cy="${Y(c).toFixed(1)}" r="3" style="fill:${col}"/>`;
+  const col=c>=0?'#3ddc97':'#ff6b6b',ex=X(ys.length-1).toFixed(1),ey=Y(c).toFixed(1);
+  const k=S.mode+S.cur.getTime()+S.sport+l.length+c.toFixed(2),anim=k!==sparkKey&&!RM();sparkKey=k;
+  svg.classList.toggle('anim',anim);
+  svg.innerHTML=`<defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".3"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient><filter id="bl" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="4"/></filter></defs>
+    <line x1="0" x2="${W}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="#2a2a2a" stroke-dasharray="2 4"/>
+    <g class="fx"><path d="${d}L${W} ${H}L0 ${H}Z" fill="url(#sg)"/><path d="${d}" fill="none" stroke="${col}" stroke-width="5" opacity=".45" filter="url(#bl)"/><circle cx="${ex}" cy="${ey}" r="8" fill="${col}" opacity=".45" filter="url(#bl)"/></g>
+    <path class="ln" d="${d}" pathLength="1" fill="none" stroke="${col}" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle class="fx" cx="${ex}" cy="${ey}" r="3.3" fill="${col}"/>`;
+}
+function streaks(arr){
+  const l=arr.filter(b=>Math.abs(b.pnl)>0.005).sort((a,b)=>b.ts-a.ts);let cur=0,sg=0;
+  for(const b of l){const x=b.pnl>0?1:-1;if(!sg)sg=x;if(x!==sg)break;cur++}
+  let best=0,run=0;for(let i=l.length-1;i>=0;i--){if(l[i].pnl>0){run++;if(run>best)best=run}else run=0}
+  return{cur,sg,best};
+}
+function renderCards(list){
+  const st=streaks(fs(S.settled)),srt=list.filter(b=>Math.abs(b.pnl)>0.005).sort((a,b)=>b.pnl-a.pnl),hi=srt[0],lo=srt[srt.length-1];
+  const card=(lbl,val,c,sub)=>`<div class="card"><span>${lbl}</span><b class="num ${c}">${val}</b><p>${sub}</p></div>`;
+  $('#cards').innerHTML=card('Streak',st.cur?(st.sg>0&&st.cur>=3?'🔥 ':'')+st.cur+(st.sg>0?'W':'L'):'—',st.sg>0?'win':st.sg<0?'loss':'mut','Best run: '+st.best+'W')
+    +card('Best bet',hi&&hi.pnl>0?esc(money(hi.pnl)):'—','win',hi&&hi.pnl>0?esc(hi.outcome+' · '+hi.title):'No wins yet')
+    +card('Worst bet',lo&&lo.pnl<0?esc(money(lo.pnl)):'—','loss',lo&&lo.pnl<0?esc(lo.outcome+' · '+lo.title):'No losses');
+}
+function renderSports(list){
+  const el=$('#bysport');if(S.sport){el.innerHTML='';return}
+  const g={};for(const b of list)(g[b.sp]||(g[b.sp]=[])).push(b);
+  const rows=Object.entries(g).map(([k,v])=>({k,s:sum(v)})).sort((a,b)=>b.s.pnl-a.s.pnl);
+  if(!rows.length){el.innerHTML='';return}
+  const mx=Math.max(1,...rows.map(r=>Math.abs(r.s.pnl)));
+  el.innerHTML='<div class="sec">By sport</div>'+rows.map(({k,s})=>`<button type="button" class="sp" data-sp="${esc(k)}">${badge(k)}<div class="spm"><b>${esc(k)}</b><small>${s.w}–${s.l} · ROI ${s.roi>0?'+':''}${s.roi.toFixed(1)}%</small><div class="bar"><i style="width:${(Math.abs(s.pnl)/mx*100).toFixed(1)}%;background:${s.pnl>=0?'#3ddc97':'#ff6b6b'}"></i></div></div><div class="pn num ${cls(s.pnl)}">${esc(money(s.pnl))}</div></button>`).join('');
+}
+function renderChips(){
+  const cnt={};for(const b of [...S.settled,...S.open])cnt[b.sp]=(cnt[b.sp]||0)+1;
+  const ks=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]),el=$('#chips');
+  if(ks.length<2){el.innerHTML='';return}
+  el.innerHTML=`<button type="button" class="chip" data-sp="" aria-pressed="${!S.sport}" style="padding-left:12px">All</button>`+ks.map(k=>`<button type="button" class="chip" data-sp="${esc(k)}" aria-pressed="${S.sport===k}" style="--c:${(META[k]||META.Other).c}">${svgI(k)}${esc(k)}<i>${cnt[k]}</i></button>`).join('');
 }
 const sparkRO=new ResizeObserver(drawSpark);sparkRO.observe($('#spark'));
 
@@ -285,13 +363,13 @@ function row(b){
   return `<a class="bet" href="${href(b)}" target="_blank" rel="noopener">${img(b)}<div class="bt"><div class="tt">${esc(b.title)}</div><div class="sub">${esc(b.outcome)} · ${(b.avg*100).toFixed(1)}¢ · ${esc(money(b.risk,false))}${b.pending?'<span class="tag">to redeem</span>':''}</div></div><div class="pn num ${cls(b.pnl)}">${esc(money(b.pnl))}<small>${b.risk>0?(pct>0?'+':'')+pct.toFixed(0)+'%':''}</small></div></a>`;
 }
 function renderOp(){
-  const o=S.open,risk=o.reduce((a,b)=>a+b.risk,0),val=o.reduce((a,b)=>a+b.val,0),pnl=val-risk;
+  const o=fs(S.open),risk=o.reduce((a,b)=>a+b.risk,0),val=o.reduce((a,b)=>a+b.val,0),pnl=val-risk;
   $('#op').innerHTML=!o.length?'<div class="empty">No open bets.</div>':
     `<div class="sum"><div><span>Risked</span><b class="num">${esc(money(risk,false))}</b></div><div><span>Value</span><b class="num">${esc(money(val,false))}</b></div><div><span>Open P&amp;L</span><b class="num ${cls(pnl)}">${esc(money(pnl))}</b></div></div>`+
     o.map(b=>`<a class="bet" href="${href(b)}" target="_blank" rel="noopener">${img(b)}<div class="bt"><div class="tt">${esc(b.title)}</div><div class="sub">${esc(b.outcome)} · ${(b.avg*100).toFixed(1)}¢ → ${(b.cur*100).toFixed(1)}¢${isFinite(b.end)?' · ends '+esc(MO[new Date(b.end).getMonth()]+' '+new Date(b.end).getDate()):''}</div></div><div class="pn num ${cls(b.pnl)}">${esc(money(b.pnl))}<small>${esc(money(b.val,false))}</small></div></a>`).join('');
 }
 function renderSt(){
-  const q=S.q.toLowerCase(),list=q?S.settled.filter(b=>(b.title+' '+b.outcome).toLowerCase().includes(q)):S.settled;
+  const q=S.q.toLowerCase(),all=fs(S.settled),list=q?all.filter(b=>(b.title+' '+b.outcome).toLowerCase().includes(q)):all;
   if(!list.length){$('#st').innerHTML='<div class="empty">'+(q?'Nothing matches.':'No settled bets yet.')+'</div>';return}
   let h='',last='';
   for(const b of list.slice(0,S.shown)){const d=fdate(b.ts);if(d!==last){const ds=sum(list.filter(x=>fdate(x.ts)===d));h+=`<div class="dh"><span>${esc(d)}</span><span class="num ${cls(ds.pnl)}">${esc(money(ds.pnl))}</span></div>`;last=d}h+=row(b)}
@@ -300,7 +378,7 @@ function renderSt(){
 }
 function render(){
   for(const t of['an','op','st']){$('#t-'+t).setAttribute('aria-selected',S.tab===t);$('#v-'+t).hidden=S.tab!==t}
-  $('#t-op').textContent='Open · '+S.open.length;
+  $('#t-op').textContent='Open · '+fs(S.open).length;renderChips();
   if(S.tab==='an')renderAn();else if(S.tab==='op')renderOp();else renderSt();
   ago();
 }
@@ -321,6 +399,8 @@ $('#grid').addEventListener('click',e=>{
   else return;
   render();
 });
+const pick=e=>{const c=e.target.closest('[data-sp]');if(!c)return;S.sport=c.dataset.sp;S.sel=null;render();if(e.currentTarget.id==='bysport')window.scrollTo({top:0,behavior:RM()?'auto':'smooth'})};
+$('#chips').addEventListener('click',pick);$('#bysport').addEventListener('click',pick);
 $('#q').addEventListener('input',e=>{S.q=e.target.value;S.shown=150;renderSt()});
 $('#st').addEventListener('click',e=>{if(e.target.id==='more'){S.shown+=150;renderSt()}});
 const unit=$('#unit');unit.value=S.unit||'';
