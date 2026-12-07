@@ -128,7 +128,7 @@ button.cell{width:100%;color:inherit}
 
   <div class="set">
     <label>Tamaño de 1 unidad (USDC) <input id="unit" inputmode="decimal" placeholder="0 = $"></label>
-    <div class="mut">Con 0 se muestra en dólares. Pon por ejemplo 10 para verlo en unidades como Pikkit.</div>
+    <div class="mut">Tus datos se actualizan solos cada 10 a 15 minutos. Con 0 se muestra en dólares. Pon por ejemplo 10 para verlo en unidades como Pikkit.</div>
     <button class="chip" id="copy" type="button">Copiar mi link personal</button>
     <div class="mut" id="copymsg"></div>
   </div>
@@ -196,10 +196,10 @@ async function resolve(raw){
   throw new Error('NOTFOUND');
 }
 
-async function profile(addr){
+async function profile(addr,p0){
   $('#paddr').textContent=short(addr);$('#pname').textContent=short(addr);
   try{
-    const p=await getJSON(GAMMA+'/public-profile?address='+addr);
+    const p=p0||await getJSON(GAMMA+'/public-profile?address='+addr);
     const nm=p&&(p.name||p.pseudonym);if(nm)$('#pname').textContent=nm;
     if(p&&p.profileImage){const img=document.createElement('img');img.alt='';img.src=p.profileImage;img.onerror=()=>img.remove();$('#avatar').replaceWith(img);img.id='avatar'}
   }catch(e){}
@@ -220,13 +220,19 @@ async function load(raw,quiet){
   try{
     if(!quiet)status('Buscando cuenta…');
     const addr=await resolve(raw);
-    if(addr!==S.addr){S.addr=addr;profile(addr)}
     S.raw=raw;store.set('pm_addr',raw);
-    if(!quiet)status('Cargando posiciones abiertas…');
-    const pos=await pages(API+'/positions?user='+addr+'&sizeThreshold=0',500,5000);
-    if(!quiet)status('Cargando apuestas cerradas…');
-    const closed=await pages(API+'/closed-positions?user='+addr+'&sortBy=TIMESTAMP&sortDirection=DESC',50,10000,n=>{if(!quiet)status('Cargando apuestas cerradas… '+n)});
-    build(pos,closed);S.updated=Date.now();
+    if(!quiet)status('Cargando tus bets…');
+    let snap=null,pos,closed;
+    try{const r=await fetch('data/'+addr+'.json?t='+Date.now(),{cache:'no-store'});if(r.ok)snap=await r.json()}catch(e){}
+    if(snap){pos=snap.positions||[];closed=snap.closed||[]}
+    else{
+      if(!quiet)status('Cargando posiciones abiertas…');
+      pos=await pages(API+'/positions?user='+addr+'&sizeThreshold=0',500,5000);
+      if(!quiet)status('Cargando apuestas cerradas…');
+      closed=await pages(API+'/closed-positions?user='+addr+'&sortBy=TIMESTAMP&sortDirection=DESC',50,10000,n=>{if(!quiet)status('Cargando apuestas cerradas… '+n)});
+    }
+    if(addr!==S.addr){S.addr=addr;profile(addr,snap&&snap.profile)}
+    build(pos,closed);S.updated=snap&&snap.updated?snap.updated:Date.now();
     status('');$('#prof').style.display='flex';$('#app').hidden=false;render();
   }catch(e){
     if(e.message==='NOTFOUND')status('No encontré esa cuenta. Pega la dirección 0x… que aparece en tu perfil de Polymarket.',true);
