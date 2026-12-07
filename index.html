@@ -175,7 +175,7 @@ const money=(v,sign=true)=>{
   const a=Math.abs(v),s=a>=1000?a.toLocaleString('en-US',{maximumFractionDigits:0}):a.toFixed(2);
   return (v<-0.005?'−':(sign&&v>0.005?'+':''))+'$'+s;
 };
-const compact=v=>{if(S.unit>0)return money(v,false);const a=Math.abs(v),s=a>=1000?(a/1000).toFixed(1)+'k':a>=100?a.toFixed(0):a.toFixed(1);return (v<-0.005?'−':'')+s};
+const compact=v=>{if(S.unit>0)return money(v,false);const a=Math.abs(v),s=a>=1000?(a/1000).toFixed(1)+'k':a>=10?a.toFixed(0):a.toFixed(1);return (v<-0.005?'−':'')+'$'+s};
 const cls=v=>v>0.005?'win':v<-0.005?'loss':'mut';
 const key=t=>{const d=new Date(t);return d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate()};
 const fdate=t=>{const d=new Date(t);return MO[d.getMonth()]+' '+d.getDate()+', '+d.getFullYear()};
