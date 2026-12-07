@@ -208,7 +208,7 @@ async function profile(addr,p0){
 function build(pos,closed){
   const base=p=>({title:p.title||'Mercado',outcome:p.outcome||'',icon:p.icon||'',slug:p.eventSlug||p.slug||'',avg:+p.avgPrice||0});
   S.open=pos.filter(p=>!p.redeemable&&+p.size>0.0001).map(p=>({...base(p),size:+p.size,cur:+p.curPrice,risk:+p.initialValue,val:+p.currentValue,pnl:+p.cashPnl,end:toMs(p.endDate)})).sort((a,b)=>b.val-a.val);
-  const res=pos.filter(p=>p.redeemable).map(p=>({...base(p),risk:+p.initialValue,pnl:+p.cashPnl,ts:toMs(p.endDate),pending:+p.cashPnl>0}));
+  const res=pos.filter(p=>p.redeemable).map(p=>({...base(p),risk:+p.initialValue,pnl:+p.cashPnl,ts:toMs(p.timestamp??p.endDate),pending:+p.cashPnl>0}));
   res.forEach(b=>{if(!isFinite(b.ts))b.ts=Date.now()});
   const cl=closed.map(p=>({...base(p),risk:(+p.avgPrice||0)*(+p.totalBought||0),pnl:+p.realizedPnl,ts:toMs(p.timestamp??p.endDate)}));
   S.settled=[...cl,...res].filter(b=>isFinite(b.pnl)&&isFinite(b.ts)).sort((a,b)=>b.ts-a.ts);
@@ -224,18 +224,14 @@ async function load(raw,quiet){
     if(!quiet)status('Cargando tus bets…');
     let snap=null,pos,closed;
     try{const r=await fetch('data/'+addr+'.json?t='+Date.now(),{cache:'no-store'});if(r.ok)snap=await r.json()}catch(e){}
-    if(snap){pos=snap.positions||[];closed=snap.closed||[]}
-    else{
-      if(!quiet)status('Cargando posiciones abiertas…');
-      pos=await pages(API+'/positions?user='+addr+'&sizeThreshold=0',500,5000);
-      if(!quiet)status('Cargando apuestas cerradas…');
-      closed=await pages(API+'/closed-positions?user='+addr+'&sortBy=TIMESTAMP&sortDirection=DESC',50,10000,n=>{if(!quiet)status('Cargando apuestas cerradas… '+n)});
-    }
+    if(!snap)throw new Error('NODATA');
+    pos=snap.positions||[];closed=snap.closed||[];
     if(addr!==S.addr){S.addr=addr;profile(addr,snap&&snap.profile)}
     build(pos,closed);S.updated=snap&&snap.updated?snap.updated:Date.now();
     status('');$('#prof').style.display='flex';$('#app').hidden=false;render();
   }catch(e){
-    if(e.message==='NOTFOUND')status('No encontré esa cuenta. Pega la dirección 0x… que aparece en tu perfil de Polymarket.',true);
+    if(e.message==='NODATA')status('Todavía no hay datos guardados para esta wallet. Si acabas de configurarla, espera unos 10 minutos y vuelve a abrir.',true);
+    else if(e.message==='NOTFOUND')status('No encontré esa cuenta. Pega la dirección 0x… que aparece en tu perfil de Polymarket.',true);
     else status('No pude traer tus datos de Polymarket ('+(e&&e.message||'sin conexión')+'). Revisa tu internet y toca Ver otra vez en un minuto.',true);
   }
   S.busy=false;
